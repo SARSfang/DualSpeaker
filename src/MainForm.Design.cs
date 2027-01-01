@@ -25,7 +25,7 @@ namespace DualSpeaker {
    try{SystemEvents.PowerModeChanged+=OnPowerModeChanged;}catch{}
    Shown+=async(s,e)=>{if(Program.StartMinimized&&settings.MinimizeToTray)BeginInvoke(new Action(HideToTray));try{mediaKeys=new MediaVolumeKeys(()=>engine!=null&&engine.Running,key=>{if(IsHandleCreated&&!IsDisposed)BeginInvoke(new Action(()=>ApplyVolumeKey(key)));});Append("键盘旋钮已接入：音量加减控制双音响总音量，静音键控制两路静音。");}catch(Exception ex){Append(ex.Message);}if(autoStart)await StartPlayback();if(commission&&engine!=null&&engine.Running)await Commission();};
   }
-  protected override void Dispose(bool disposing){if(disposing){try{SystemEvents.PowerModeChanged-=OnPowerModeChanged;}catch{}if(endpointWatcher!=null){try{endpointWatcher.Changed-=OnEndpointChanged;endpointWatcher.Dispose();}catch{}endpointWatcher=null;}if(tray!=null){tray.Visible=false;tray.Dispose();tray=null;}if(trayMenu!=null){trayMenu.Dispose();trayMenu=null;}if(uniformLayout!=null)uniformLayout.Dispose();if(timer!=null)timer.Dispose();if(instrumentTimer!=null)instrumentTimer.Dispose();if(mediaKeys!=null)mediaKeys.Dispose();if(volumeOverlay!=null)volumeOverlay.Dispose();if(tips!=null)tips.Dispose();}base.Dispose(disposing);}
+  protected override void Dispose(bool disposing){if(disposing){try{StopPassiveSync();}catch{}try{SystemEvents.PowerModeChanged-=OnPowerModeChanged;}catch{}if(endpointWatcher!=null){try{endpointWatcher.Changed-=OnEndpointChanged;endpointWatcher.Dispose();}catch{}endpointWatcher=null;}if(tray!=null){tray.Visible=false;tray.Dispose();tray=null;}if(trayMenu!=null){trayMenu.Dispose();trayMenu=null;}if(uniformLayout!=null)uniformLayout.Dispose();if(timer!=null)timer.Dispose();if(instrumentTimer!=null)instrumentTimer.Dispose();if(mediaKeys!=null)mediaKeys.Dispose();if(volumeOverlay!=null)volumeOverlay.Dispose();if(tips!=null)tips.Dispose();}base.Dispose(disposing);}
   static Label LabelAt(string text,float size,Color color){return new StudioLabel{Text=text,Font=Studio.Font(size,FontStyle.Regular),ForeColor=color,BackColor=Color.Transparent,AutoSize=false,TextAlign=ContentAlignment.MiddleLeft,Margin=Padding.Empty};}
   static StudioButton Button(string text,int width){return new StudioButton{Text=text,Width=width,Height=36,Margin=new Padding(0,0,10,0)};}
   static ComboBox Combo(){return new StudioCombo{Dock=DockStyle.Fill};}
@@ -146,14 +146,12 @@ namespace DualSpeaker {
    minimizeToTrayCheck=new StudioCheck{Text="最小化到托盘",Description="关闭或最小化窗口时隐藏到系统托盘",Checked=settings.MinimizeToTray,Name="minimizeToTray"};SettingsWide(dt,minimizeToTrayCheck,50);
    startWithWindowsCheck=new StudioCheck{Text="开机自动启动",Description="登录 Windows 时自动运行 DualSpeaker",Checked=settings.StartWithWindows,Name="startWithWindows"};SettingsWide(dt,startWithWindowsCheck,50);
    SettingsWide(dt,new StudioDivider{Text="运行格式"},22);
-   formatInfo=LabelAt("尚未开始播放。",8f,Studio.Dim);SettingsWide(dt,SettingsNote("当前音频格式",formatInfo),72);
-   driftInfo=LabelAt("",8f,Studio.Dim);SettingsWide(dt,SettingsNote("漂移与延迟",driftInfo),72);
+   formatInfo=LabelAt("尚未开始播放。",8f,Studio.Dim);SettingsWide(dt,SettingsNote("运行格式与漂移",formatInfo),100);driftInfo=null;
    eqAutoPreampCheck=new StudioCheck{Text="EQ 自动防过载余量",Description="",Checked=settings.EqAutoPreamp,Name="eqAutoPreamp",AccessibleName="EQ 自动防过载余量"};SettingsWide(dt,eqAutoPreampCheck,32);
    perceptualVolumeCheck=new StudioCheck{Text="感知音量曲线",Description="",Checked=settings.PerceptualVolumeCurve,Name="perceptualVolume",AccessibleName="感知音量曲线"};SettingsWide(dt,perceptualVolumeCheck,32);
    subsonicFilterCheck=new StudioCheck{Text="超低频保护 · 35 Hz 高通",Description="",Checked=settings.SubsonicFilter,Name="subsonicFilter",AccessibleName="超低频保护 · 35 Hz 高通"};SettingsWide(dt,subsonicFilterCheck,32);
-   SettingsWide(dt,new StudioDivider{Text="诊断导出"},22);
    var exportRow=new StudioFlowLayout{Dock=DockStyle.Fill,Margin=Padding.Empty,Padding=new Padding(0,3,0,0),BackColor=Color.Transparent,WrapContents=false};exportDiagnostics=Button("导出诊断包",125);exportConfig=Button("导出配置",105);importConfig=Button("导入配置",105);foreach(var b in new[]{exportDiagnostics,exportConfig,importConfig}){b.Margin=new Padding(0,0,8,0);exportRow.Controls.Add(b);}exportConfig.Click+=(s,e)=>ExportConfig();importConfig.Click+=(s,e)=>ImportConfig();SettingsWide(dt,exportRow,40);
-   SettingsWide(dt,SettingsNote("隐私说明",LabelAt("已脱敏设备 ID 与路径，不含麦克风录音 WAV。",8.5f,Studio.Dim)),64);
+   SettingsWide(dt,LabelAt("隐私：已脱敏设备 ID 与路径，不保存麦克风录音 WAV。",8,Studio.Dim),24);
    SettingsEnd(dt);
    return page;
   }

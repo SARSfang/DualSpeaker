@@ -17,6 +17,14 @@ A retro-styled, dual-output audio router for Windows 11.
 
 </div>
 
+> **个人增强分支说明（SARSfang Fork · v0.3.0）**
+>
+> 本仓库是基于 [erdongshuiyang/DualSpeaker](https://github.com/erdongshuiyang/DualSpeaker)（MIT License）的个人增强维护分支，保留上游原仓库与许可证；相关改进已向上游提交 [PR #3](https://github.com/erdongshuiyang/DualSpeaker/pull/3) 供审阅。
+>
+> 相对上游 v0.1.0，本分支主要增强了：v0.2.0 的 32-bit float 采集、窗函数 sinc 重采样与 bit-exact 直通、三段左右独立 EQ、设备对完整预设、自动校准恢复与快速复测、自动重连/托盘/配置原子保存与诊断包；v0.3.0 的动态包络限幅与 `-1 dBFS` 蓝牙余量、无爆音 EQ 实时调参、输出 RAW 模式尝试与系统音效增强检测、128 抽头抗混叠、感知音量曲线与 35 Hz 超低频保护、40 ms 迟滞重对齐与 WASAPI 队列观测、后台无感 GCC-PHAT 声学自动追平。
+>
+> 个人分支最新便携版下载：[SARSfang/DualSpeaker Releases](https://github.com/SARSfang/DualSpeaker/releases)
+
 ![DualSpeaker 播放控制界面](docs/images/playback.png)
 
 ## 为什么做这个项目
