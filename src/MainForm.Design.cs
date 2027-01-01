@@ -107,10 +107,11 @@ namespace DualSpeaker {
    var refreshRow=new StudioFlowLayout{Dock=DockStyle.Fill,Margin=Padding.Empty,Padding=new Padding(0,8,0,0),BackColor=Color.Transparent,WrapContents=false};refreshRow.Controls.Add(refresh);refresh.Text="刷新设备列表";SettingsWide(audio,refreshRow,48);
    SettingsWide(audio,SettingsNote("修改限制",LabelAt("播放中会锁定电脑音源、播放缓冲、麦克风与左右设备选择；停止并恢复后即可修改。",8.5f,Studio.Dim)),66);
    var calibration=new MetalPanel{Dock=DockStyle.Fill,Screws=true,Padding=new Padding(22),Margin=new Padding(7,0,0,0)};page.Controls.Add(calibration,1,0);var ct=SettingsTable(calibration,"02","延迟与校准","TIMING  /  CALIBRATION");
-   SettingsWide(ct,new StudioDivider{Text="测量设置"},26);SettingsRow(ct,"校准麦克风",mic,52);SettingsWide(ct,autoCalibration,68);
+   SettingsWide(ct,new StudioDivider{Text="测量设置"},26);SettingsRow(ct,"校准麦克风",mic,52);SettingsWide(ct,autoCalibration,54);
+   passiveSyncCheck=new StudioCheck{Text="运行期后台无感追平",Description="持续用麦克风比对当前音乐，不保存录音，自动拉齐延迟跳变",Checked=settings.PassiveAutoSync,Name="passiveSync"};SettingsWide(ct,passiveSyncCheck,54);
    SettingsWide(ct,new StudioDivider{Text="校准操作"},30);var cb=new StudioFlowLayout{Dock=DockStyle.Fill,Margin=Padding.Empty,Padding=new Padding(0,3,0,0),BackColor=Color.Transparent,WrapContents=false};cb.Controls.Add(calibrate);cb.Controls.Add(quickVerify);cb.Controls.Add(test);((StudioButton)calibrate).Accent=true;calibrate.Text="开始自动校准";SettingsWide(ct,cb,48);calibrationProgress=new StudioProgress{Value=0};SettingsWide(ct,calibrationProgress,24);
-   calibrationInfo.TextAlign=ContentAlignment.TopLeft;SettingsWide(ct,SettingsNote("校准记录",calibrationInfo),106);
-   SettingsWide(ct,SettingsNote("听音位置与时间",LabelAt("测量约需 35–80 秒，期间使用麦克风。\n移动音响或重连后，可以重新校准。\n两路时间补偿不等于消除视频口型延迟。",9,Studio.Dim)),100);
+   calibrationInfo.TextAlign=ContentAlignment.TopLeft;SettingsWide(ct,SettingsNote("校准记录",calibrationInfo),118);
+   SettingsWide(ct,SettingsNote("听音位置与时间",LabelAt("测量约需 35–80 秒，期间使用麦克风。\n移动音响或重连后建议重新校准；补偿不等于消除视频口型延迟。",9,Studio.Dim)),88);
    SettingsEnd(audio);SettingsEnd(ct);
    return page;
   }
@@ -164,7 +165,8 @@ namespace DualSpeaker {
    masterMute.Click+=(s,e)=>{settings.MasterMuted=!settings.MasterMuted;RefreshMasterVolume();Save();PresentVolumeOverlay();};knobSensitivity.ValueChanged+=(s,e)=>{settings.VolumeStepPercent=(int)knobSensitivity.Value;Save();};
    start.Click+=async(s,e)=>await StartPlayback();stop.Click+=(s,e)=>StopPlayback();calibrate.Click+=async(s,e)=>await AutoCalibrate();quickVerify.Click+=async(s,e)=>await QuickVerify();test.Click+=async(s,e)=>await TestPlayback();refresh.Click+=(s,e)=>RefreshDevices();exportDiagnostics.Click+=(s,e)=>ExportDiagnostics();
    mode.SelectedIndexChanged+=(s,e)=>{settings.StereoSplit=mode.SelectedIndex==1;Save();UpdateTrayMenu();};leftGain.ValueChanged+=(s,e)=>{settings.LeftGain=leftGain.Value/100f;leftTrimText.Text=leftGain.Value+"%";Save();};rightGain.ValueChanged+=(s,e)=>{settings.RightGain=rightGain.Value/100f;rightTrimText.Text=rightGain.Value+"%";Save();};
-   leftDelay.ValueChanged+=(s,e)=>{if(!busy){settings.LeftDelayMs=(double)leftDelay.Value;settings.Calibrated=false;Save();}};rightDelay.ValueChanged+=(s,e)=>{if(!busy){settings.RightDelayMs=(double)rightDelay.Value;settings.Calibrated=false;Save();}};
+   leftDelay.ValueChanged+=(s,e)=>{if(!busy&&!applyingSettings){settings.LeftDelayMs=(double)leftDelay.Value;settings.Calibrated=false;Save();}};rightDelay.ValueChanged+=(s,e)=>{if(!busy&&!applyingSettings){settings.RightDelayMs=(double)rightDelay.Value;settings.Calibrated=false;Save();}};
+   passiveSyncCheck.CheckedChanged+=(s,e)=>{settings.PassiveAutoSync=passiveSyncCheck.Checked;Save();if(settings.PassiveAutoSync){if(engine!=null&&engine.Running)StartPassiveSyncIfEnabled();}else StopPassiveSync();};
    leftDeviceVolume.ValueChanged+=(s,e)=>SetDeviceVolume(true);rightDeviceVolume.ValueChanged+=(s,e)=>SetDeviceVolume(false);left.SelectedIndexChanged+=(s,e)=>RefreshDeviceVolumes();right.SelectedIndexChanged+=(s,e)=>RefreshDeviceVolumes();autoCalibration.CheckedChanged+=(s,e)=>{settings.CalibrateOnStart=autoCalibration.Checked;Save();};
    leftBass.ValueChanged+=(s,e)=>{settings.LeftBassDb=(float)ToneDb(leftBass.Value);UpdateToneDisplay();Save();};leftMid.ValueChanged+=(s,e)=>{settings.LeftMidDb=(float)ToneDb(leftMid.Value);UpdateToneDisplay();Save();};leftTreble.ValueChanged+=(s,e)=>{settings.LeftTrebleDb=(float)ToneDb(leftTreble.Value);UpdateToneDisplay();Save();};
    rightBass.ValueChanged+=(s,e)=>{settings.RightBassDb=(float)ToneDb(rightBass.Value);UpdateToneDisplay();Save();};rightMid.ValueChanged+=(s,e)=>{settings.RightMidDb=(float)ToneDb(rightMid.Value);UpdateToneDisplay();Save();};rightTreble.ValueChanged+=(s,e)=>{settings.RightTrebleDb=(float)ToneDb(rightTreble.Value);UpdateToneDisplay();Save();};

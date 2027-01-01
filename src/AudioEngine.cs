@@ -35,6 +35,7 @@ namespace DualSpeaker {
   public bool StereoSplit=false;
   public bool Calibrated=false;
   public bool CalibrateOnStart=true;
+  public bool PassiveAutoSync=false;
   public bool AutoReconnect=true;
   public bool MinimizeToTray=false;
   public bool StartWithWindows=false;
@@ -142,6 +143,7 @@ namespace DualSpeaker {
   public AudioRing(int rate){Rate=rate;Capacity=rate*12;samples=new float[Capacity*2];}
   public long Written{get{lock(gate)return written;}}
   public void Write(float[] data,int frames){lock(gate){for(int i=0;i<frames;i++){int k=(int)((written+i)%Capacity)*2;samples[k]=data[2*i];samples[k+1]=data[2*i+1];}written+=frames;}}
+  public bool CopyRange(long startFrame,float[] dst,int frames){lock(gate){long end=written;if(startFrame<end-Capacity||startFrame+frames>end)return false;for(int i=0;i<frames;i++){int a=(int)((startFrame+i)%Capacity)*2;dst[2*i]=samples[a];dst[2*i+1]=samples[a+1];}return true;}}
   public void ReadAt(double start,double step,float[] result,int frames,out int unavailable,ResampleKernel kernel){unavailable=0;lock(gate){long end=written;bool unity=step==1.0;for(int i=0;i<frames;i++){double pos=start+i*step;long p=(long)Math.Floor(pos);if(p<0||p+1>=end||p<end-Capacity){result[2*i]=result[2*i+1]=0;if(p>=0)unavailable++;continue;}double frac=pos-p;
     if(unity&&frac==0){int a=(int)(p%Capacity)*2;result[2*i]=samples[a];result[2*i+1]=samples[a+1];continue;}
     double q=frac*ResampleKernel.Phases;int q0=(int)q;if(q0>=ResampleKernel.Phases)q0=ResampleKernel.Phases-1;float w=(float)(q-q0);float[] r0=kernel[q0],r1=kernel[q0+1];float l=0,r=0;
@@ -177,7 +179,7 @@ namespace DualSpeaker {
    double nowMs=Stopwatch.GetTimestamp()*1000.0/Stopwatch.Frequency;if(lastReadTimestamp>0){double gap=nowMs-lastReadTimestamp;LastReadIntervalMs=gap;if(gap>MaxReadIntervalMs)MaxReadIntervalMs=gap;}lastReadTimestamp=nowMs;ReadCalls++;
    int frames=count/2;LastRequestedFrames=frames;if(scratch.Length<frames*2)scratch=new float[frames*2];if(scratchOld.Length<frames*2)scratchOld=new float[frames*2];double delay=(left?settings.LeftDelayMs:settings.RightDelayMs);double target=Math.Round((Math.Max(40,settings.BufferMs)+delay)*ring.Rate/1000.0);long written=ring.Written;
    if(double.IsNaN(position)){position=written-target;appliedTarget=target;driftCorrection=0;driftIntegral=0;errorSmooth=0;lastWritten=written;stalledSeconds=0;stalledReads=0;starved=false;alignStreak=0;}
-   if(target!=appliedTarget){ShiftPosition(appliedTarget-target);appliedTarget=target;}
+   if(target!=appliedTarget){ShiftPosition(appliedTarget-target);appliedTarget=target;errorSmooth=0;alignStreak=0;driftIntegral=Math.Max(-.0008,Math.Min(.0008,driftIntegral));}
    bool calibrating=CalibrationActive;
    if(calibrating){if(double.IsNaN(calibrationTime))calibrationTime=(position-CalibrationStart)/ring.Rate;position=written-target;starved=false;Starved=false;stalledSeconds=0;stalledReads=0;alignStreak=0;errorSmooth=0;driftCorrection=0;driftIntegral=0;LagMs=target*1000/ring.Rate;}
    else{
@@ -190,7 +192,7 @@ namespace DualSpeaker {
     if(Math.Abs(error)>ring.Rate*2){position=written-target;appliedTarget=target;driftCorrection=0;driftIntegral=0;errorSmooth=0;alignStreak=0;xfadeLeft=0;fadeInTotal=fadeInLeft=(int)(WaveFormat.SampleRate*.02);RealignCount++;Files.Log((left?"左":"右")+"输出缓冲重新定位");LagMs=target*1000/ring.Rate;}
     else{bool over=Math.Abs(error)>ring.Rate*.040;if(over&&newData)alignStreak++;else alignStreak=0;
      if(over&&alignStreak>=2){double jump=error;ShiftPosition(jump);errorSmooth=0;alignStreak=0;RealignCount++;LagMs=(written-position)*1000/ring.Rate;Files.Log((left?"左":"右")+"输出延迟对齐 | 偏差 "+(jump*1000/ring.Rate).ToString("+0.0;-0.0;0.0")+" ms | 连续超限");}
-     else{errorSmooth+=(errorSeconds-errorSmooth)*Math.Min(1,dt/.4);if(Math.Abs(errorSmooth)>=.001)driftIntegral=Math.Max(-.004,Math.Min(.004,driftIntegral+errorSmooth*dt*.08));double targetCorrection=Math.Max(-.0025,Math.Min(.0025,.25*errorSmooth+driftIntegral));driftCorrection+=(targetCorrection-driftCorrection)*Math.Min(1,dt/.15);if(Math.Abs(errorSmooth)<.0008&&Math.Abs(driftIntegral)<.00003&&Math.Abs(driftCorrection)<3e-6){driftCorrection=0;driftIntegral*=Math.Max(0,1-dt/.8);if(ring.Rate==WaveFormat.SampleRate)position=Math.Round(position);}}}
+     else{errorSmooth+=(errorSeconds-errorSmooth)*Math.Min(1,dt/.4);double raw=.25*errorSmooth+driftIntegral;bool saturated=(raw>=.0025&&errorSmooth>0)||(raw<=-.0025&&errorSmooth<0);if(Math.Abs(errorSmooth)>=.001&&!saturated)driftIntegral=Math.Max(-.0008,Math.Min(.0008,driftIntegral+errorSmooth*dt*.08));double targetCorrection=Math.Max(-.0025,Math.Min(.0025,.25*errorSmooth+driftIntegral));driftCorrection+=(targetCorrection-driftCorrection)*Math.Min(1,dt/.15);if(Math.Abs(errorSmooth)<.0008&&Math.Abs(driftIntegral)<.00003&&Math.Abs(driftCorrection)<3e-6){driftCorrection=0;driftIntegral*=Math.Max(0,1-dt/.8);if(ring.Rate==WaveFormat.SampleRate)position=Math.Round(position);}}}
    }
    DriftPpm=driftCorrection*1000000;double step=(double)ring.Rate/WaveFormat.SampleRate*(1+driftCorrection);
    if(!calibrating){int missing;ring.ReadAt(position,step,scratch,frames,out missing,kernel);MissingFrames+=missing;if(xfadeLeft>0){int missingOld;ring.ReadAt(position+xfadeOldOffset,step,scratchOld,frames,out missingOld,kernel);int n=Math.Min(frames,xfadeLeft);for(int i=0;i<n;i++){float w=1f-(xfadeLeft-i)/(float)xfadeTotal;scratch[2*i]=scratchOld[2*i]*(1-w)+scratch[2*i]*w;scratch[2*i+1]=scratchOld[2*i+1]*(1-w)+scratch[2*i+1]*w;}xfadeLeft-=n;}}
